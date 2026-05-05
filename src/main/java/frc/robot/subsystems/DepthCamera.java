@@ -9,8 +9,6 @@ import com.orbbec.obsensor.*;
 import edu.wpi.cscore.UsbCamera;
 import edu.wpi.first.cameraserver.CameraServer;
 
-
-
 public class DepthCamera extends SubsystemBase
 {
     /**
@@ -22,8 +20,29 @@ public class DepthCamera extends SubsystemBase
     private Thread visionThread;
     private UsbCamera usbCam;
 
+    public int PZMM = 0;
+
     private int chosenUsbIndex = 0; // เลือกกล้องตัวที่เท่าไร
 
+    // === [ADD] Camera calibration parameters (ใส่ค่าจริงของคุณภายหลัง) ===
+    // Intrinsics ของ Depth (placeholder)
+    private double fx_d = 570.0, fy_d = 570.0, cx_d = 320.0, cy_d = 240.0;
+    // Intrinsics ของ Color (ต้องตรงกับภาพสีที่ VisionFruit ใช้—placeholder)
+    private double fx_c = 580.0, fy_c = 580.0, cx_c = 320.0, cy_c = 240.0;
+    // Extrinsics Depth->Color (R 3x3, t 3x1) — placeholder
+    private double[][] R_dc = new double[][]{
+        {1,0,0},
+        {0,1,0},
+        {0,0,1}
+    };
+    private double[] t_dc = new double[]{0,0,0}; // mm
+
+    // === [ADD] holder สำหรับผลลัพธ์ mapping ===
+    private static class PixelDepthResult {
+        final int ux, uy;   // พิกเซลบนเฟรม depth
+        final double zMm;   // ระยะ (มม.)
+        PixelDepthResult(int u, int v, double z) { ux = u; uy = v; zMm = z; }
+    }
 
     /**
      * Subsystem Constructor
@@ -39,8 +58,14 @@ public class DepthCamera extends SubsystemBase
     private void initCamera()
     {
 
-        SmartDashboard.putNumber("Depth/Px", 0);
-SmartDashboard.putNumber("Depth/Py", 0);
+        // SmartDashboard.putNumber("Depth/Px", 0);
+        // SmartDashboard.putNumber("Depth/Py", 0);
+
+        // double cx = VisionFruit.cx_py;
+        // double cy = VisionFruit.cy_py;
+
+        // SmartDashboard.putNumber("Depth/Px", cx);
+        // SmartDashboard.putNumber("Depth/Py", cy);
         // Init ObContext and regist the device status listnener
         obContext = new OBContext(new DeviceChangedCallback(){
             @Override
@@ -50,12 +75,7 @@ SmartDashboard.putNumber("Depth/Py", 0);
                 // init the pipeline
                 initPipeline(deviceList);
                 startStreams();
-                startUsbColorStream();
-
-                // Release the device list.
-                deviceList.close();
-
-                
+                // startUsbColorStream();
             }
 
             @Override
@@ -128,7 +148,6 @@ SmartDashboard.putNumber("Depth/Py", 0);
         }
     }
 
-
     /**
      * Release the pipeline
      */
@@ -167,55 +186,16 @@ SmartDashboard.putNumber("Depth/Py", 0);
             // Create the config for starting streams
             Config config = new Config();
 
-            // Config for color stream
-            try (StreamProfileList colorProfileList = pipeline.getStreamProfileList(SensorType.COLOR))
-            {
-                // For example: You can also get StreamProfile this way.
-                // for (int i = 0, N = colorProfileList.getStreamProfileCount(); i < N; i++) {
-                //     VideoStreamProfile vsp = colorProfileList.getStreamProfile(i).as(StreamType.VIDEO);
-                //     printVideoStreamProfile(vsp);
-                // }
-
-                // Filter out the StreamProfile you want based on specified arguments.
-                //VideoStreamProfile colorProfile =  colorProfileList.getVideoStreamProfile(640, 480, Format.MJPG, 30);
-                VideoStreamProfile colorProfile =  colorProfileList.getStreamProfile(0).as(StreamType.VIDEO);
-                if (null == colorProfile) 
-                {
-                    throw new OBException("get color stream profile failed, no matched color stream profile!");
-                }
-                // print the color stream profile information.
-                printVideoStreamProfile(colorProfile, SensorType.COLOR);
-                // enable color stream
-                config.enableStream(colorProfile);
-                // release the color stream profile.
-                colorProfile.close();
-            }
-            catch (Exception e)
-            {
-                e.printStackTrace();
-            }
-
             // Config for depth stream.
             try (StreamProfileList depthProfileList = pipeline.getStreamProfileList(SensorType.DEPTH)) 
             {
-                // For example: You can also get StreamProfile this way.
-                // for (int i = 0, N = depthProfileList.getStreamProfileCount(); i < N; i++) {
-                //     VideoStreamProfile vsp = depthProfileList.getStreamProfile(i).as(StreamType.VIDEO);
-                //     printVideoStreamProfile(vsp);
-                // }
-
-                // Filter out the StreamProfile you want based on specified arguments.
-                //VideoStreamProfile depthProfile = depthProfileList.getVideoStreamProfile(640, 480, Format.Y16, 30);
                 VideoStreamProfile depthProfile = depthProfileList.getStreamProfile(0).as(StreamType.VIDEO);
                 if (null == depthProfile) 
                 {
                     throw new OBException("get depth stream profile failed, no matched depth stream profile!");
                 }
-                // print the depth stream profile information.
                 printVideoStreamProfile(depthProfile, SensorType.DEPTH);
-                // enable depth stream.
                 config.enableStream(depthProfile);
-                // release the depth stream profile.
                 depthProfile.close();
             } 
             catch(Exception e) 
@@ -226,24 +206,13 @@ SmartDashboard.putNumber("Depth/Py", 0);
             // Config for ir stream.
             try (StreamProfileList irProfileList = pipeline.getStreamProfileList(SensorType.IR)) 
             {
-                // For example: You can also get StreamProfile this way.
-                // for (int i = 0, N = irProfileList.getStreamProfileCount(); i < N; i++) {
-                //     VideoStreamProfile vsp = irProfileList.getStreamProfile(i).as(StreamType.VIDEO);
-                //     printVideoStreamProfile(vsp);
-                // }
-
-                // Filter out the StreamProfile you want based on specified arguments.
-                // VideoStreamProfile irProfile = irProfileList.getVideoStreamProfile(640, 480, Format.Y16, 30);
                 VideoStreamProfile irProfile = irProfileList.getStreamProfile(0).as(StreamType.VIDEO);
                 if (null == irProfile) 
                 {
                     throw new OBException("get ir stream profile failed, no matched ir streamm profile!");
                 }
-                // print the ir stream profile information.
                 printVideoStreamProfile(irProfile, SensorType.IR);
-                // enable ir stream.
                 config.enableStream(irProfile);
-                // release the ir stream profile.
                 irProfile.close();
             } 
             catch(Exception e) 
@@ -251,11 +220,8 @@ SmartDashboard.putNumber("Depth/Py", 0);
                 e.printStackTrace();
             }
 
-            // For example: You can enable hardware depth align to color if you want.
+            // ตัวอย่าง: ถ้าจะเปิด hardware align (ถ้ารุ่น/SDK รองรับ)
             // config.setAlignMode(AlignMode.ALIGN_D2C_HW_ENABLE);
-            
-            // For example: You can enable frame synchronization if you want.
-            // pipeline.enableFrameSync();
 
             try
             {
@@ -278,27 +244,17 @@ SmartDashboard.putNumber("Depth/Py", 0);
         }
     }
 
-
-
-    
     public void startUsbColorStream() {
         if (visionThread != null && visionThread.isAlive()) return;
         visionThread = new Thread(() -> {
-            // สตาร์ทสตรีม USB camera ไปยัง CameraServer (MJPEG)
-            // ถ้ามีกล้องหลายตัว ระบุ index เช่น startAutomaticCapture(0) หรือ (1)
-            usbCam = CameraServer.getInstance().startAutomaticCapture(0);
+            usbCam = CameraServer.getInstance().startAutomaticCapture(chosenUsbIndex);
             usbCam.setResolution(640, 480);
             usbCam.setFPS(30);
-            // ตัวเลือกปรับภาพ:
-            // usbCam.setExposureAuto();
-            // usbCam.setBrightness(50);
-    
             try { Thread.sleep(Long.MAX_VALUE); } catch (InterruptedException ie) {}
         });
         visionThread.setDaemon(true);
         visionThread.start();
     }
-
 
     /**
      * Stop all the steams.
@@ -326,17 +282,8 @@ SmartDashboard.putNumber("Depth/Py", 0);
             visionThread.interrupt();
             visionThread = null;
         }
-        usbCam = null; // ปล่อยให้ GC จัดการ
+        usbCam = null;
     }
-
-    // public void startAll() {
-    //     startStreams();          // ของ Orbbec Depth/IR/Color (ตามโค้ดเดิม)
-    //     startUsbColorStream();   // เพิ่มสตรีม USB color กล้องไปยัง DS
-    // }
-    // public void stopAll() {
-    //     stopStreams();           // หยุด Orbbec pipeline
-    //     stopUsbColorStream();    // หยุด USB สตรีม
-    // }
 
     /**
      * Print the video stream profile's information
@@ -382,104 +329,159 @@ SmartDashboard.putNumber("Depth/Py", 0);
             SmartDashboard.putString("Video Frame IR", sb.toString());
     }
 
-    // /**
-    //  * Process the Depth Frame and printout the XYZ at a specified point.
-    //  * 
-    //  * @param frame DepthFrame
-    //  */
-    // private void processDepthFrame(DepthFrame frame)
-    // {
-    //     // Get Height and Width of Frame
-    //     int height = frame.getWidth(); // These are swapped in api
-    //     int width = frame.getHeight();
-
-    //     // Specific Pixel we are checking
-    //     int x = width / 2; // Center of the camera
-    //     int y = height / 2; // Center of the camera
-
-    //     // FOV of camera in Depth mode
-    //     double fov_w = 79.0;
-    //     double fov_h = 62.0;
-
-    //     // Get the data from the depth frame
-    //     byte[] frameData = new byte[frame.getDataSize()];
-    //     frame.getData(frameData);
-
-    //     // Process the data
-    //     // Depth data is 16 bit, java uses 8 bit bytes so two bytes needed for full depth data
-    //     int depthD1 = frameData[y * width + x]; 
-    //     int depthD2 = frameData[y * width + x + 1];
-
-    //     // When adding the first byte is the LSB and masking is required
-    //     double pZ = ((depthD2 << 8) & 0xFF00) + (depthD1 & 0xFF);
-
-    //     // Calculate Theta W and H
-    //     double theta_w = (fov_w / (double)width) * (x - (width/2.0));
-    //     double theta_h = (fov_h / (double)height) * (y - (height/2.0));
-
-    //     // Calculate X and Y distance in 3d notation
-    //     double pX= pZ * Math.tan(Math.toRadians(theta_w));
-    //     double pY = pZ * Math.tan(Math.toRadians(theta_h));
-
-    //     // Build demo string to display data on a dashboard
-    //     StringBuilder sb = new StringBuilder()
-    //     .append("x: " + Math.round(pX) + "mm, y: " + Math.round(pY) + "mm, z: " + pZ+ "mm");
-    //     SmartDashboard.putString("Data: ", sb.toString());
-    // }
-
-
+    // === [REPLACE] processDepthFrame: ใช้ cx,cy จาก VisionFruit -> map เป็น (dx,dy) บน depth -> อ่าน Z ===
     private void processDepthFrame(DepthFrame frame) {
         int width  = frame.getWidth();
         int height = frame.getHeight();
-    
-        // เดิมเป็นกึ่งกลางภาพ:
-        // int x = width / 2;
-        // int y = height / 2;
-    
-        // แก้เป็นอ่านค่าจาก SmartDashboard (ตั้งค่าได้ขณะรัน):
-        int x = (int) Math.round(SmartDashboard.getNumber("Depth/Px", width / 2.0));
-        int y = (int) Math.round(SmartDashboard.getNumber("Depth/Py", height / 2.0));
-    
-        // กันค่าเกินขอบภาพ
-        x = Math.max(0, Math.min(width  - 1, x));
-        y = Math.max(0, Math.min(height - 1, y));
-    
-        double fov_w = 79.0;
-        double fov_h = 62.0;
-    
+
+        // พิกัดจาก VisionFruit (ต้องส่งขึ้น SmartDashboard/NT ในชื่อ key นี้)
+        int targetCx = (int) Math.round(SmartDashboard.getNumber("VisionFruit/cx", -1));
+        int targetCy = (int) Math.round(SmartDashboard.getNumber("VisionFruit/cy", -1));
+
+        // Fallback ถ้า VisionFruit ยังไม่ส่งค่า
+        // int fallbackX = (int) Math.round(SmartDashboard.getNumber("Depth/Px", width  / 2.0));
+        // int fallbackY = (int) Math.round(SmartDashboard.getNumber("Depth/Py", height / 2.0));
+
+        int fallbackX = (int)Math.round((0.737 * (SmartDashboard.getNumber("Depth/Px", width/2 )) + 65.0));
+        int fallbackY = (int)Math.round((0.709 * (SmartDashboard.getNumber("Depth/Py", height/2 )) - 0.5));
+
+        fallbackX = Math.max(0, Math.min(width  - 1, fallbackX));
+        fallbackY = Math.max(0, Math.min(height - 1, fallbackY));
+
+        // อ่านข้อมูล depth frame เป็น byte[] (Z16)
         byte[] frameData = new byte[frame.getDataSize()];
         frame.getData(frameData);
-    
-        int pixelIndex = y * width + x;
-        int byteIndex  = pixelIndex * 2;
-        if (byteIndex + 1 >= frameData.length) {
-            SmartDashboard.putString("Data: ", "Byte index out of bounds");
+
+        // ถ้า VisionFruit ยังไม่มีพิกัด -> อ่าน Z จาก fallback แล้วจบ
+        if (targetCx < 0 || targetCy < 0) {
+            int pZmm = getZmmAt(frameData, width, height, fallbackX, fallbackY);
+            if (pZmm <= 0) {
+                SmartDashboard.putString("Data: ", "No depth at (" + fallbackX + "," + fallbackY + ")");
+                return;
+            }
+            double fov_w = 79.0, fov_h = 62.0; // องศา FOV ของ depth (ตัวอย่าง)
+            double theta_w = (fov_w / (double) width)  * (fallbackX - (width  / 2.0));
+            double theta_h = (fov_h / (double) height) * (fallbackY - (height / 2.0));
+            double pX = pZmm * Math.tan(Math.toRadians(theta_w));
+            double pY = pZmm * Math.tan(Math.toRadians(theta_h));
+            double pZ = pZmm;
+
+            SmartDashboard.putString("Data: ",
+                "x: " + Math.round(pX) + "mm, y: " + Math.round(pY) + "mm, z: " + pZ + "mm @(" + fallbackX + "," + fallbackY + ")");
+            SmartDashboard.putNumber("Depth/PointZ_mm", pZmm);
+            PZMM = pZmm;
+            SmartDashboard.putNumber("Depth/PointZ_m", pZmm / 1000.0);
+            SmartDashboard.putNumber("Depth/dx", fallbackX);
+            SmartDashboard.putNumber("Depth/dy", fallbackY);
             return;
         }
-        int lo   = frameData[byteIndex] & 0xFF;
-        int hi   = frameData[byteIndex + 1] & 0xFF;
-        int pZmm = (hi << 8) | lo;
-    
-        if (pZmm == 0) {
-            SmartDashboard.putString("Data: ", "No depth at (" + x + "," + y + ")");
+
+        // มี cx,cy แล้ว: ทำ mapping depth->color หา (dx,dy) บน depth ที่ฉายทับ (cx,cy)
+        PixelDepthResult res = mapColorToDepth_ByteBuffer(
+            targetCx, targetCy,
+            frameData, width, height,          // depth frame (byte[] Z16)
+            fx_d, fy_d, cx_d, cy_d,            // intrinsics depth
+            fx_c, fy_c, cx_c, cy_c,            // intrinsics color
+            R_dc, t_dc                         // extrinsics D->C
+        );
+
+        if (res == null) {
+            // mapping ไม่เจอ → แจ้งเตือน และ fallback
+            int pZmm = getZmmAt(frameData, width, height, fallbackX, fallbackY);
+            SmartDashboard.putString("Depth/Error", "mapColorToDepth failed, use fallback");
+            SmartDashboard.putNumber("Depth/PointZ_mm", pZmm);
+            SmartDashboard.putNumber("Depth/dx", fallbackX);
+            SmartDashboard.putNumber("Depth/dy", fallbackY);
             return;
         }
-    
-        double theta_w = (fov_w / (double) width)  * (x - (width  / 2.0));
-        double theta_h = (fov_h / (double) height) * (y - (height / 2.0));
-    
-        double pX = pZmm * Math.tan(Math.toRadians(theta_w));
-        double pY = pZmm * Math.tan(Math.toRadians(theta_h));
-        double pZ = pZmm;
-    
+
+        int dx = res.ux, dy = res.uy;
+        double Zmm = res.zMm;
+
+        // คำนวณ pX,pY (ถ้าต้องการ) ด้วย FOV depth (องศาจริงของรุ่นคุณ)
+        double fov_w = 79.0, fov_h = 62.0;
+        double theta_w = (fov_w / (double) width)  * (dx - (width  / 2.0));
+        double theta_h = (fov_h / (double) height) * (dy - (height / 2.0));
+        double pX = Zmm * Math.tan(Math.toRadians(theta_w));
+        double pY = Zmm * Math.tan(Math.toRadians(theta_h));
+        double pZ = Zmm;
+
         SmartDashboard.putString("Data: ",
-            "x: " + Math.round(pX) + "mm, y: " + Math.round(pY) + "mm, z: " + pZ + "mm @(" + x + "," + y + ")");
-        SmartDashboard.putNumber("Depth/PointZ_mm", pZmm);
-        SmartDashboard.putNumber("Depth/PointZ_m", pZmm / 1000.0);
+            "x: " + Math.round(pX) + "mm, y: " + Math.round(pY) + "mm, z: " + pZ + "mm @(" + dx + "," + dy + ")"
+            + "  [from VisionFruit (" + targetCx + "," + targetCy + ")]");
+        SmartDashboard.putNumber("Depth/PointZ_mm", Zmm);
+        SmartDashboard.putNumber("Depth/PointZ_m", Zmm / 1000.0);
+        SmartDashboard.putNumber("Depth/dx", dx);
+        SmartDashboard.putNumber("Depth/dy", dy);
     }
 
+    // === [ADD] อ่านค่า Z16 (mm) ที่พิกัด (x,y) จาก byte[] ของ depth frame
+    private int getZmmAt(byte[] z16, int w, int h, int x, int y) {
+        int pixelIndex = y * w + x;
+        int byteIndex  = pixelIndex * 2;
+        if (byteIndex + 1 >= z16.length) return 0;
+        int lo = z16[byteIndex] & 0xFF;
+        int hi = z16[byteIndex + 1] & 0xFF;
+        return (hi << 8) | lo; // mm
+    }
 
-    
+    // === [ADD] mapping depth->color แบบวนทั้งเฟรม (ถ้าช้า ค่อยลดเป็นกรอบเล็ก ๆ )
+    private PixelDepthResult mapColorToDepth_ByteBuffer(
+            int targetU, int targetV,
+            byte[] depthZ16, int dW, int dH,
+            double fx_d, double fy_d, double cx_d, double cy_d,
+            double fx_c, double fy_c, double cx_c, double cy_c,
+            double[][] R, double[] t
+    ) {
+        if (depthZ16 == null || depthZ16.length < dW * dH * 2) return null;
+
+        int bestUd = -1, bestVd = -1;
+        int bestErr = Integer.MAX_VALUE;
+        double bestZ = 0.0;
+
+        for (int vd = 0; vd < dH; vd++) {
+            int rowBasePx = vd * dW;
+            int rowBaseB  = rowBasePx * 2;
+            for (int ud = 0; ud < dW; ud++) {
+                int byteIndex = rowBaseB + ud * 2;
+                int lo = depthZ16[byteIndex] & 0xFF;
+                int hi = depthZ16[byteIndex + 1] & 0xFF;
+                int z16 = (hi << 8) | lo;
+                if (z16 == 0) continue; // hole/no data
+
+                double Z = (double) z16; // mm
+
+                // back-project depth pixel -> 3D (depth camera)
+                double Xd = (ud - cx_d) / fx_d * Z;
+                double Yd = (vd - cy_d) / fy_d * Z;
+                double Zd = Z;
+
+                // transform D->C : Pc = R*Pd + t
+                double Xc = R[0][0]*Xd + R[0][1]*Yd + R[0][2]*Zd + t[0];
+                double Yc = R[1][0]*Xd + R[1][1]*Yd + R[1][2]*Zd + t[1];
+                double Zc = R[2][0]*Xd + R[2][1]*Yd + R[2][2]*Zd + t[2];
+                if (Zc <= 0) continue;
+
+                // project ไปพิกเซลบนภาพสี
+                int uc = (int) Math.round(fx_c * (Xc / Zc) + cx_c);
+                int vc = (int) Math.round(fy_c * (Yc / Zc) + cy_c);
+
+                // เลือกพิกเซล depth ที่ฉายแล้ว "ใกล้" (cx,cy) ที่สุด
+                int manhattan = Math.abs(uc - targetU) + Math.abs(vc - targetV);
+                if (manhattan < bestErr) {
+                    bestErr = manhattan;
+                    bestUd = ud;
+                    bestVd = vd;
+                    bestZ = Z;
+                    if (manhattan == 0) break; // ตรงพอดี
+                }
+            }
+            if (bestErr == 0) break;
+        }
+
+        return (bestUd >= 0) ? new PixelDepthResult(bestUd, bestVd, bestZ) : null;
+    }
+
     /**
      * Process the frame set
      * 
@@ -527,5 +529,9 @@ SmartDashboard.putNumber("Depth/Py", 0);
         {
             e.printStackTrace();
         }
+    }
+
+    public int getpZmm(){
+        return PZMM;
     }
 }
