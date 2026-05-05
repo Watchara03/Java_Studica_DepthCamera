@@ -9,11 +9,15 @@ package frc.robot;
 
 import edu.wpi.first.wpilibj.GenericHID;
 import edu.wpi.first.wpilibj.XboxController;
-import frc.robot.commands.ExampleCommand;
-// import frc.robot.subsystems.CameraaTest;
-import frc.robot.subsystems.DepthCamera;
-import frc.robot.subsystems.ExampleSubsystem;
 import edu.wpi.first.wpilibj2.command.Command;
+import frc.robot.commands.Auto;
+import frc.robot.subsystems.CameraStreamer;
+import frc.robot.subsystems.CameraSubsystem;
+import frc.robot.subsystems.DepthCamera;
+import frc.robot.subsystems.DriveTrain;
+import frc.robot.subsystems.FruitDetSubscriber;
+import frc.robot.subsystems.Sensor;
+import frc.robot.subsystems.VisionFruit;
 
 /**
  * This class is where the bulk of the robot should be declared.  Since Command-based is a
@@ -22,29 +26,32 @@ import edu.wpi.first.wpilibj2.command.Command;
  * (including subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
-  // The robot's subsystems and commands are defined here...
-  private final ExampleSubsystem m_exampleSubsystem = new ExampleSubsystem();
-
-  private final ExampleCommand m_autoCommand = new ExampleCommand(m_exampleSubsystem);
- 
-  private final DepthCamera camera ;
-  // private final CameraaTest cameraaTest;
 
 
+  public static Sensor sensor;
+  public static DriveTrain driveTrain;
+  public static VisionFruit visionFruit;
+  public static DepthCamera depthCamera;
+  public static CameraStreamer cameraStreamer;
+  public static FruitDetSubscriber fruitDetSubscriber;
+  public static CameraSubsystem cameraSubsystem;
 
+  
   /**
    * The container for the robot.  Contains subsystems, OI devices, and commands.
    */
   public RobotContainer() {
     // Configure the button bindings
-
-    camera = new DepthCamera();
-    // cameraaTest = new CameraaTest();
-
-    
-    // configureButtonBindings();
+    configureButtonBindings();
+    sensor = new Sensor();
+    driveTrain = new DriveTrain();
+    visionFruit = new VisionFruit();
+    depthCamera = new DepthCamera();
+    cameraStreamer = new CameraStreamer();
+    fruitDetSubscriber = new FruitDetSubscriber();
+    cameraSubsystem = new CameraSubsystem();
   }
-
+  
   /**
    * Use this method to define your button->command mappings.  Buttons can be created by
    * instantiating a {@link GenericHID} or one of its subclasses ({@link
@@ -62,6 +69,6 @@ public class RobotContainer {
    */
   public Command getAutonomousCommand() {
     // An ExampleCommand will run in autonomous
-    return m_autoCommand;
+    return new Auto();
   }
 }
