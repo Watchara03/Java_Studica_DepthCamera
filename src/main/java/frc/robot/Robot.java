@@ -7,6 +7,15 @@
 
 package frc.robot;
 
+import com.studica.frc.MockDS;
+
+import org.opencv.core.Mat;
+import org.opencv.imgproc.Imgproc;
+
+import edu.wpi.cscore.CvSink;
+import edu.wpi.cscore.CvSource;
+import edu.wpi.cscore.UsbCamera;
+import edu.wpi.first.cameraserver.CameraServer;
 import edu.wpi.first.wpilibj.TimedRobot;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
@@ -22,6 +31,9 @@ public class Robot extends TimedRobot {
 
   private RobotContainer m_robotContainer;
 
+  private MockDS ds; // Create the object
+  private boolean active = false; // active flag prevents calling mockds more than once.
+
   /**
    * This function is run when the robot is first started up and should be used for any
    * initialization code.
@@ -31,6 +43,33 @@ public class Robot extends TimedRobot {
     // Instantiate our RobotContainer.  This will perform all our button bindings, and put our
     // autonomous chooser on the dashboard.
     m_robotContainer = new RobotContainer();
+
+    // CameraServer.getInstance().startAutomaticCapture();
+    // CvSink cvSink = CameraServer.getInstance().getVideo();
+    // CvSource outptStream = CameraServer.getInstance().putVideo("Camera", 1280, 720);
+
+    // new Thread(()->{
+    //   UsbCamera camera = CameraServer.getInstance().startAutomaticCapture();
+    //   camera.setResolution(640, 480);
+    //   camera.setFPS(30);
+
+    //   CvSink cvSink = CameraServer.getInstance().getVideo();
+    //   CvSource outputStream = CameraServer.getInstance().putVideo("Gray", 640, 480);
+
+    //   Mat source = new Mat();
+    //   Mat output = new Mat();
+
+    //   while(!Thread.interrupted())
+    //   {
+    //     if(cvSink.grabFrame(source) == 0)
+    //       continue;
+    //     Imgproc.cvtColor(source, output, Imgproc.COLOR_BGR2GRAY);
+    //     outputStream.putFrame(output);
+    //   }
+    // }).start();
+
+    
+    // ds = new MockDS(); // Create the instance
   }
 
   /**
@@ -47,6 +86,21 @@ public class Robot extends TimedRobot {
     // and running subsystem periodic() methods.  This must be called from the robot's periodic
     // block in order for anything in the Command-based framework to work.
     CommandScheduler.getInstance().run();
+
+
+    // ** Mock */
+    // if (RobotContainer.sensor.getSwitchStart() && !active)
+    // {
+    //     ds.enable(); // enable the robot.
+    //     active = true;
+    // }
+    // // If the e-stop is pushed and the system is active
+    // if (RobotContainer.sensor.getSwitchEmergency() && active)
+    // {
+    //     ds.disable(); // disable the robot.
+    //     active = false;
+    // }
+
   }
 
   /**
