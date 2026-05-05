@@ -7,17 +7,12 @@
 
 package frc.robot;
 
-import edu.wpi.first.wpilibj.GenericHID;
-import edu.wpi.first.wpilibj.XboxController;
 import edu.wpi.first.wpilibj2.command.Command;
-import frc.robot.commands.Auto;
-import frc.robot.subsystems.CameraStreamer;
 import frc.robot.subsystems.CameraSubsystem;
+// import frc.robot.subsystems.DepthCameraSubsystem;
 import frc.robot.subsystems.DepthCamera;
-import frc.robot.subsystems.DriveTrain;
-import frc.robot.subsystems.FruitDetSubscriber;
-import frc.robot.subsystems.Sensor;
-import frc.robot.subsystems.VisionFruit;
+
+// import frc.robot.subsystems.DepthCamera;
 
 /**
  * This class is where the bulk of the robot should be declared.  Since Command-based is a
@@ -25,50 +20,31 @@ import frc.robot.subsystems.VisionFruit;
  * periodic methods (other than the scheduler calls).  Instead, the structure of the robot
  * (including subsystems, commands, and button mappings) should be declared here.
  */
-public class RobotContainer {
+public class RobotContainer 
+{
+  // The robot's subsystems and commands are defined here...
+  // private final DepthCamera camera;
 
-
-  public static Sensor sensor;
-  public static DriveTrain driveTrain;
-  public static VisionFruit visionFruit;
-  public static DepthCamera depthCamera;
-  public static CameraStreamer cameraStreamer;
-  public static FruitDetSubscriber fruitDetSubscriber;
-  public static CameraSubsystem cameraSubsystem;
-
-  
   /**
    * The container for the robot.  Contains subsystems, OI devices, and commands.
    */
-  public RobotContainer() {
-    // Configure the button bindings
-    configureButtonBindings();
-    sensor = new Sensor();
-    driveTrain = new DriveTrain();
-    visionFruit = new VisionFruit();
-    depthCamera = new DepthCamera();
-    cameraStreamer = new CameraStreamer();
-    fruitDetSubscriber = new FruitDetSubscriber();
-    cameraSubsystem = new CameraSubsystem();
-  }
-  
-  /**
-   * Use this method to define your button->command mappings.  Buttons can be created by
-   * instantiating a {@link GenericHID} or one of its subclasses ({@link
-   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then passing it to a
-   * {@link edu.wpi.first.wpilibj2.command.button.JoystickButton}.
-   */
-  private void configureButtonBindings() {
+
+   public static CameraSubsystem camera1;
+   private final DepthCamera camera ;
+
+  //  public static DepthCameraSubsystem depthCameraSubsystem;
+  public RobotContainer() 
+  {
+    // camera = new CameraSubsystem();
+    // depthCameraSubsystem = new DepthCameraSubsystem();
+    // camera = new DepthCamera();
+    camera = new DepthCamera();
+    camera1 = new CameraSubsystem();
+
   }
 
+public Command getAutonomousCommand() {
+	return null;
+}
 
-  /**
-   * Use this to pass the autonomous command to the main {@link Robot} class.
-   *
-   * @return the command to run in autonomous
-   */
-  public Command getAutonomousCommand() {
-    // An ExampleCommand will run in autonomous
-    return new Auto();
-  }
 }
